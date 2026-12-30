@@ -225,6 +225,7 @@ import { GiftPresenter, MarblePresenter, SurvivalPresenter } from '@js/extraPres
     }
 
     if (!slot.names.length) {
+      // eslint-disable-next-line no-use-before-define
       onSettingsOpen();
       return;
     }
@@ -240,7 +241,7 @@ import { GiftPresenter, MarblePresenter, SurvivalPresenter } from '@js/extraPres
 
   modeTabs.forEach((tab) => {
     tab.addEventListener('click', () => {
-      const mode = tab.dataset.mode;
+      const { mode } = tab.dataset;
       if (!isDrawMode(mode) || drawButton.disabled) {
         return;
       }

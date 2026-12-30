@@ -106,11 +106,14 @@ export const loadState = (): RaffleState => {
       // 이전 버전(제외/2장 체크)에서 저장된 데이터는 선택/추첨권 수로 변환
       const legacy = m.active === undefined;
       const active = legacy ? !m.excluded : Boolean(m.active);
-      const tickets = legacy ? (m.double ? 2 : 1) : clampTickets(m.tickets);
+      const legacyTickets = m.double ? 2 : 1;
+      const tickets = legacy ? legacyTickets : clampTickets(m.tickets);
 
       members.push(isNewDay
         ? createMember(name)
-        : { name, active, tickets, won: Boolean(m.won) });
+        : {
+          name, active, tickets, won: Boolean(m.won)
+        });
     });
 
     const opened: string[] = [];
