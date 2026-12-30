@@ -1,3 +1,4 @@
+/* eslint-disable max-classes-per-file */
 /**
  * 팀한판(game 저장소)의 경품 추첨 연출을 옮겨 온 것: 달리기 경주, 사다리, 풍선 서바이벌, 스포트라이트, 공 추첨기.
  * 다른 방식과 마찬가지로 당첨자는 Slot이 먼저 정하고, 여기서는 그 결과를 보여주는 연출만 한다.
@@ -6,14 +7,14 @@ import {
   Presenter, createWinnerLabel, randomInt, showWinner, shuffled, sleep
 } from '@js/presenters';
 
-const COLORS = ['#cf2030', '#1f6feb', '#17a589', '#f2a900', '#8e44ad', '#e67e22', '#0e9aa7', '#d63384'];
-const FONT = '"Noto Sans KR", "Malgun Gothic", sans-serif';
+export const COLORS = ['#cf2030', '#1f6feb', '#17a589', '#f2a900', '#8e44ad', '#e67e22', '#0e9aa7', '#d63384'];
+export const FONT = '"Noto Sans KR", "Malgun Gothic", sans-serif';
 
 /**
  * 화면에 함께 등장할 사람들을 고른다 (최대 max명, 순서는 무작위).
  * 추첨권이 여러 장이어도 한 사람은 한 번만 등장하고, 당첨자는 반드시 포함된다.
  */
-const pickCast = (pool: string[], max: number, winner?: string): string[] => {
+export const pickCast = (pool: string[], max: number, winner?: string): string[] => {
   const others = shuffled(Array.from(new Set(pool)).filter((name) => name !== winner));
   if (winner === undefined) {
     return others.slice(0, max);
@@ -26,7 +27,7 @@ const pickCast = (pool: string[], max: number, winner?: string): string[] => {
 type Frame = (elapsed: number) => void;
 
 /** duration 동안 매 프레임 frame(경과 ms)을 호출하고 끝나면 resolve */
-const animate = (duration: number, frame: Frame) => new Promise<void>((resolve) => {
+export const animate = (duration: number, frame: Frame) => new Promise<void>((resolve) => {
   const start = performance.now();
   const tick = (now: number) => {
     const elapsed = Math.min(duration, Math.max(0, now - start));
@@ -40,14 +41,14 @@ const animate = (duration: number, frame: Frame) => new Promise<void>((resolve) 
   window.requestAnimationFrame(tick);
 });
 
-const createEmpty = (text: string): HTMLParagraphElement => {
+export const createEmpty = (text: string): HTMLParagraphElement => {
   const el = document.createElement('p');
   el.className = 'stage__empty';
   el.textContent = text;
   return el;
 };
 
-const EMPTY_TEXT = '설정에서 오늘 추첨 대상을 선택하세요';
+export const EMPTY_TEXT = '설정에서 오늘 추첨 대상을 선택하세요';
 
 /** 한 화면에 함께 보여 주는 최대 인원. 이보다 많으면 당첨자를 포함해 무작위로 이만큼만 등장한다. */
 export const MAX_ON_STAGE = 100;

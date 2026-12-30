@@ -39,7 +39,6 @@
     "husky": "^8.0.1",
     "lint-staged": "^15.2.0",
     "mini-css-extract-plugin": "^2.7.7",
-    "node-sass": "^9.0.0",
     "postcss-loader": "^8.0.0",
     "prettier": "^3.2.4",
     "pug": "^3.0.2",

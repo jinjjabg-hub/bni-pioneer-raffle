@@ -10,6 +10,7 @@ import {
 import {
   BalloonPresenter, LadderPresenter, LottoPresenter, RacePresenter, SpotlightPresenter
 } from '@js/gamePresenters';
+import { GiftPresenter, MarblePresenter, SurvivalPresenter } from '@js/extraPresenters';
 
 // Initialize slot machine
 (() => {
@@ -19,11 +20,13 @@ import {
   const settingsWrapper = document.getElementById('settings') as HTMLDivElement | null;
   const settingsContent = document.getElementById('settings-panel') as HTMLDivElement | null;
   const settingsSaveButton = document.getElementById('settings-save') as HTMLButtonElement | null;
-  const settingsCloseButton = document.getElementById('settings-close') as HTMLButtonElement | null;
   const sunburstSvg = document.getElementById('sunburst') as HTMLImageElement | null;
   const confettiCanvas = document.getElementById('confetti-canvas') as HTMLCanvasElement | null;
   const memberSummary = document.getElementById('member-summary') as HTMLParagraphElement | null;
   const memberListEl = document.getElementById('member-list') as HTMLUListElement | null;
+  const openedGroup = document.getElementById('opened-group') as HTMLDetailsElement | null;
+  const openedSummary = document.getElementById('opened-summary') as HTMLElement | null;
+  const openedListEl = document.getElementById('opened-list') as HTMLUListElement | null;
   const memberAddInput = document.getElementById('member-add-input') as HTMLTextAreaElement | null;
   const memberAddButton = document.getElementById('member-add-button') as HTMLButtonElement | null;
   const memberMessage = document.getElementById('member-message') as HTMLParagraphElement | null;
@@ -42,7 +45,9 @@ import {
     && settingsWrapper
     && settingsContent
     && settingsSaveButton
-    && settingsCloseButton
+    && openedGroup
+    && openedSummary
+    && openedListEl
     && sunburstSvg
     && confettiCanvas
     && memberSummary
@@ -151,9 +156,13 @@ import {
     ladder: stageElement('ladder'),
     balloon: stageElement('balloon'),
     spotlight: stageElement('spotlight'),
-    lotto: stageElement('lotto')
+    lotto: stageElement('lotto'),
+    survival: stageElement('survival'),
+    marble: stageElement('marble'),
+    gift: stageElement('gift')
   };
   const cardsPresenter = new CardsPresenter(stageElements.cards);
+  const giftPresenter = new GiftPresenter(stageElements.gift);
   const presenters: Record<StageMode, Presenter> = {
     roulette: new RoulettePresenter(stageElements.roulette),
     cards: cardsPresenter,
@@ -162,11 +171,14 @@ import {
     ladder: new LadderPresenter(stageElements.ladder),
     balloon: new BalloonPresenter(stageElements.balloon),
     spotlight: new SpotlightPresenter(stageElements.spotlight),
-    lotto: new LottoPresenter(stageElements.lotto)
+    lotto: new LottoPresenter(stageElements.lotto),
+    survival: new SurvivalPresenter(stageElements.survival),
+    marble: new MarblePresenter(stageElements.marble),
+    gift: giftPresenter
   };
   const slotStage = document.getElementById('slot-stage') as HTMLElement;
   const luckyDraw = document.getElementById('lucky-draw') as HTMLElement;
-  const WIDE_MODES: DrawMode[] = ['race', 'ladder', 'balloon', 'spotlight', 'lotto'];
+  const WIDE_MODES: DrawMode[] = ['race', 'ladder', 'balloon', 'spotlight', 'lotto', 'survival', 'marble', 'gift'];
   let currentMode: DrawMode = state.mode;
 
   /** Slot instance */
@@ -193,7 +205,7 @@ import {
     currentMode = mode;
     stopWinningAnimation();
     slotStage.style.display = mode === 'slot' ? '' : 'none';
-    // 전체 인원을 한 화면에 보여 주는 방식은 무대가 크므로 제목과 버튼 여백을 줄인다
+    // 무대가 큰 방식은 제목과 버튼 여백을 줄인다
     luckyDraw.classList.toggle('lucky-draw--wide', WIDE_MODES.includes(mode));
     (Object.keys(stageElements) as StageMode[]).forEach((key) => {
       stageElements[key].hidden = key !== mode;
@@ -206,13 +218,14 @@ import {
     }
   };
 
-  /** 현재 방식으로 추첨 시작. pickedIndex는 카드 방식에서 직접 고른 카드 번호 */
+  /** 현재 방식으로 추첨 시작. pickedIndex는 카드·선물상자 방식에서 직접 고른 번호 */
   const startDraw = (pickedIndex?: number) => {
     if (drawButton.disabled) {
       return;
     }
 
     if (!slot.names.length) {
+      // eslint-disable-next-line no-use-before-define
       onSettingsOpen();
       return;
     }
@@ -228,7 +241,7 @@ import {
 
   modeTabs.forEach((tab) => {
     tab.addEventListener('click', () => {
-      const mode = tab.dataset.mode;
+      const { mode } = tab.dataset;
       if (!isDrawMode(mode) || drawButton.disabled) {
         return;
       }
@@ -239,23 +252,74 @@ import {
   });
 
   cardsPresenter.onPick = (index) => startDraw(index);
+  giftPresenter.onPick = (index) => startDraw(index);
   applyMode(currentMode);
-
-  /** 설정 화면에서 편집 중인 멤버 (저장 전까지는 원본에 반영되지 않음) */
-  let draft: Member[] = [];
 
   const showMessage = (text: string) => {
     memberMessage.textContent = text;
   };
 
+  /** 설정을 바꾸는 즉시 이 기기에 저장하고 화면을 갱신한다 */
+  const commit = (message = '') => {
+    const saved = saveState(state);
+    showMessage(saved ? message : '이 브라우저에서는 저장할 수 없습니다. 창을 닫으면 변경 내용이 사라집니다.');
+    // eslint-disable-next-line no-use-before-define
+    renderMembers();
+  };
+
+  const setMembers = (members: Member[], message: string) => {
+    state.members = members;
+    commit(message);
+  };
+
+  const createTextButton = (label: string, ariaLabel: string, onClick: () => void) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'member__action';
+    button.textContent = label;
+    button.setAttribute('aria-label', ariaLabel);
+    button.addEventListener('click', onClick);
+    return button;
+  };
+
+  /** 개방된 멤버 목록 (없으면 숨김) */
+  const renderOpened = () => {
+    openedGroup.hidden = !state.opened.length;
+    openedSummary.textContent = `개방된 멤버 ${state.opened.length}명`;
+    openedListEl.textContent = '';
+
+    state.opened.forEach((name) => {
+      const row = document.createElement('li');
+      row.className = 'member';
+      const label = document.createElement('span');
+      label.className = 'member__name member__name--opened';
+      label.textContent = name;
+      row.appendChild(label);
+
+      const withoutName = () => state.opened.filter((n) => n !== name);
+      row.appendChild(createTextButton('복귀', `${name} 명단에 복귀`, () => {
+        state.opened = withoutName();
+        setMembers([...state.members, createMember(name, true)], `${name} 님을 명단에 복귀시켰습니다.`);
+      }));
+      row.appendChild(createTextButton('완전 삭제', `${name} 완전 삭제`, () => {
+        if (!window.confirm(`${name} 님의 이름을 완전히 삭제할까요?`)) return;
+        state.opened = withoutName();
+        commit(`${name} 님을 완전히 삭제했습니다.`);
+      }));
+      openedListEl.appendChild(row);
+    });
+  };
+
   const renderMembers = () => {
-    const active = draft.filter((m) => m.active);
+    renderOpened();
+    const { members } = state;
+    const active = members.filter((m) => m.active);
     const tickets = active.reduce((sum, m) => sum + m.tickets, 0);
-    memberSummary.textContent = `전체 ${draft.length}명 · 오늘 추첨 대상 ${active.length}명 · 추첨권 ${tickets}장`;
+    memberSummary.textContent = `전체 ${members.length}명 · 오늘 추첨 대상 ${active.length}명 · 추첨권 ${tickets}장`;
 
     memberListEl.textContent = '';
 
-    if (!draft.length) {
+    if (!members.length) {
       const empty = document.createElement('li');
       empty.className = 'member-empty';
       empty.textContent = '등록된 멤버가 없습니다. 아래에서 이름을 추가하세요.';
@@ -263,7 +327,7 @@ import {
       return;
     }
 
-    draft.forEach((member, index) => {
+    members.forEach((member, index) => {
       const row = document.createElement('li');
       row.className = `member${member.active ? '' : ' member--inactive'}`;
 
@@ -274,8 +338,8 @@ import {
       checkbox.type = 'checkbox';
       checkbox.checked = member.active;
       checkbox.addEventListener('change', () => {
-        draft[index].active = checkbox.checked;
-        renderMembers();
+        members[index].active = checkbox.checked;
+        commit();
       });
       const name = document.createElement('span');
       name.className = 'member__name';
@@ -304,8 +368,8 @@ import {
         button.disabled = !member.active
           || (delta < 0 ? member.tickets <= 1 : member.tickets >= MAX_TICKETS);
         button.addEventListener('click', () => {
-          draft[index].tickets = Math.min(MAX_TICKETS, Math.max(1, member.tickets + delta));
-          renderMembers();
+          members[index].tickets = Math.min(MAX_TICKETS, Math.max(1, member.tickets + delta));
+          commit();
         });
         return button;
       };
@@ -319,18 +383,14 @@ import {
       stepper.appendChild(addStepButton('+', 1, '추첨권 늘리기'));
       row.appendChild(stepper);
 
-      const remove = document.createElement('button');
-      remove.type = 'button';
-      remove.className = 'member__remove';
-      remove.setAttribute('aria-label', `${member.name} 전체 멤버에서 삭제`);
-      remove.title = '전체 멤버에서 삭제';
-      remove.textContent = '×';
-      remove.addEventListener('click', () => {
-        draft.splice(index, 1);
-        showMessage(`${member.name} 님을 전체 멤버에서 삭제했습니다. (저장해야 반영됩니다)`);
-        renderMembers();
+      const open = createTextButton('개방', `${member.name} 개방 처리`, () => {
+        if (!window.confirm(`${member.name} 님을 개방 처리할까요?\n명단과 추첨에서 빠지며, 나중에 복귀시킬 수 있습니다.`)) {
+          return;
+        }
+        state.opened.push(member.name);
+        setMembers(state.members.filter((m) => m !== member), `${member.name} 님을 개방 처리했습니다.`);
       });
-      row.appendChild(remove);
+      row.appendChild(open);
 
       memberListEl.appendChild(row);
     });
@@ -338,7 +398,6 @@ import {
 
   /** To open the setting page */
   const onSettingsOpen = () => {
-    draft = state.members.map((m) => ({ ...m }));
     removeNameFromListCheckbox.checked = state.removeWinner;
     enableSoundCheckbox.checked = !soundEffects.mute;
     memberAddInput.value = '';
@@ -349,6 +408,8 @@ import {
 
   /** To close the setting page */
   const onSettingsClose = () => {
+    slot.shouldRemoveWinnerFromNameList = state.removeWinner;
+    slot.names = buildPool(state.members, state.removeWinner);
     settingsContent.scrollTop = 0;
     settingsWrapper.style.display = 'none';
   };
@@ -378,9 +439,9 @@ import {
   // Click handler for "Settings" button
   settingsButton.addEventListener('click', onSettingsOpen);
 
-  // 멤버 추가
-  memberAddButton.addEventListener('click', () => {
-    const existing = new Set(draft.map((m) => m.name));
+  /** 입력칸에 적힌 이름을 명단에 추가하고 바로 저장. 개방된 멤버를 다시 적으면 복귀 처리 */
+  const addTypedMembers = () => {
+    const existing = new Set(state.members.map((m) => m.name));
     const added: string[] = [];
     const duplicated: string[] = [];
 
@@ -391,57 +452,57 @@ import {
       }
       existing.add(name);
       added.push(name);
-      // 새로 추가한 멤버는 바로 오늘 추첨에 참여하도록 선택된 상태로 추가
-      draft.push(createMember(name, true));
     });
 
     memberAddInput.value = '';
     const parts: string[] = [];
-    if (added.length) parts.push(`${added.length}명을 전체 멤버에 추가했습니다.`);
+    if (added.length) parts.push(`${added.length}명을 명단에 저장했습니다.`);
     if (duplicated.length) parts.push(`이미 있는 이름 건너뜀: ${duplicated.join(', ')}`);
-    showMessage(parts.join(' '));
-    renderMembers();
-  });
+
+    state.opened = state.opened.filter((name) => !existing.has(name));
+    // 새로 추가한 멤버는 바로 오늘 추첨에 참여하도록 선택된 상태로 추가
+    setMembers(
+      [...state.members, ...added.map((name) => createMember(name, true))],
+      parts.join(' ')
+    );
+  };
+
+  memberAddButton.addEventListener('click', addTypedMembers);
 
   memberSelectAllButton.addEventListener('click', () => {
-    draft = draft.map((m) => ({ ...m, active: true }));
-    showMessage('전체 멤버를 오늘 추첨 대상에 추가했습니다. (저장해야 반영됩니다)');
-    renderMembers();
+    setMembers(state.members.map((m) => ({ ...m, active: true })), '전체 멤버를 오늘 추첨 대상에 추가했습니다.');
   });
 
   memberSelectNoneButton.addEventListener('click', () => {
-    draft = draft.map((m) => ({ ...m, active: false }));
-    showMessage('오늘 추첨 대상을 모두 해제했습니다. (저장해야 반영됩니다)');
-    renderMembers();
+    setMembers(state.members.map((m) => ({ ...m, active: false })), '오늘 추첨 대상을 모두 해제했습니다.');
   });
 
   memberResetTodayButton.addEventListener('click', () => {
-    draft = draft.map((m) => createMember(m.name));
-    showMessage('오늘 선택 / 추첨권 / 당첨 설정을 모두 초기화했습니다. (저장해야 반영됩니다)');
-    renderMembers();
+    if (!window.confirm('오늘 선택, 추첨권, 당첨 기록을 모두 초기화할까요?')) return;
+    setMembers(state.members.map((m) => createMember(m.name)), '오늘 설정을 초기화했습니다.');
   });
 
   memberResetWonButton.addEventListener('click', () => {
-    draft = draft.map((m) => ({ ...m, won: false }));
-    showMessage('당첨 기록을 초기화했습니다. (저장해야 반영됩니다)');
-    renderMembers();
+    if (!window.confirm('당첨 기록을 초기화할까요?')) return;
+    setMembers(state.members.map((m) => ({ ...m, won: false })), '당첨 기록을 초기화했습니다.');
   });
 
-  // 당첨자 제외 옵션을 바꾸면 당첨 배지 표시도 즉시 갱신
-  removeNameFromListCheckbox.addEventListener('change', renderMembers);
-
-  // Click handler for "Save" button for setting page
-  settingsSaveButton.addEventListener('click', () => {
-    state.members = draft;
+  removeNameFromListCheckbox.addEventListener('change', () => {
     state.removeWinner = removeNameFromListCheckbox.checked;
+    commit();
+  });
+
+  enableSoundCheckbox.addEventListener('change', () => {
     state.sound = enableSoundCheckbox.checked;
-    slot.shouldRemoveWinnerFromNameList = state.removeWinner;
     soundEffects.mute = !state.sound;
-    slot.names = buildPool(state.members, state.removeWinner);
-    saveState(state);
+    commit();
+  });
+
+  // "완료" 버튼: 추가 버튼을 누르지 않고 적어만 둔 이름도 저장한 뒤 닫는다
+  settingsSaveButton.addEventListener('click', () => {
+    if (memberAddInput.value.trim()) {
+      addTypedMembers();
+    }
     onSettingsClose();
   });
-
-  // Click handler for "Discard and close" button for setting page
-  settingsCloseButton.addEventListener('click', onSettingsClose);
 })();

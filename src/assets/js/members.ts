@@ -27,6 +27,8 @@ export interface RaffleState {
   date: string;
   /** 전체 멤버 (영구 저장) */
   members: Member[];
+  /** 개방된 멤버 이름 (영구 저장). 명단과 추첨에서 빠지며 복귀시킬 수 있습니다. */
+  opened: string[];
   removeWinner: boolean;
   sound: boolean;
   /** 마지막으로 선택한 추첨 방식 */
@@ -48,6 +50,7 @@ export const createMember = (name: string, active = false): Member => ({
 const createDefaultState = (): RaffleState => ({
   date: getToday(),
   members: DEFAULT_MEMBER_NAMES.map((name) => createMember(name)),
+  opened: [],
   removeWinner: true,
   sound: true,
   mode: 'slot'
@@ -87,8 +90,9 @@ export const loadState = (): RaffleState => {
       return createDefaultState();
     }
 
-    const saved = JSON.parse(raw) as Partial<Omit<RaffleState, 'members'>> & {
+    const saved = JSON.parse(raw) as Partial<Omit<RaffleState, 'members' | 'opened'>> & {
       members?: StoredMember[];
+      opened?: unknown;
     };
     const isNewDay = saved.date !== getToday();
     const seen = new Set<string>();
@@ -102,16 +106,28 @@ export const loadState = (): RaffleState => {
       // 이전 버전(제외/2장 체크)에서 저장된 데이터는 선택/추첨권 수로 변환
       const legacy = m.active === undefined;
       const active = legacy ? !m.excluded : Boolean(m.active);
-      const tickets = legacy ? (m.double ? 2 : 1) : clampTickets(m.tickets);
+      const legacyTickets = m.double ? 2 : 1;
+      const tickets = legacy ? legacyTickets : clampTickets(m.tickets);
 
       members.push(isNewDay
         ? createMember(name)
-        : { name, active, tickets, won: Boolean(m.won) });
+        : {
+          name, active, tickets, won: Boolean(m.won)
+        });
+    });
+
+    const opened: string[] = [];
+    (Array.isArray(saved.opened) ? saved.opened as unknown[] : []).forEach((value) => {
+      const name = typeof value === 'string' ? value.trim() : '';
+      if (!name || seen.has(name)) return;
+      seen.add(name);
+      opened.push(name);
     });
 
     return {
       date: getToday(),
       members,
+      opened,
       removeWinner: saved.removeWinner !== false,
       sound: saved.sound !== false,
       mode: isDrawMode(saved.mode) ? saved.mode : 'slot'
@@ -121,10 +137,13 @@ export const loadState = (): RaffleState => {
   }
 };
 
-export const saveState = (state: RaffleState): void => {
+/** 이 기기에 저장한다. 저장소를 쓸 수 없으면 false */
+export const saveState = (state: RaffleState): boolean => {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, date: getToday() }));
+    return true;
   } catch (e) {
     // 저장소를 쓸 수 없는 환경(시크릿 모드 등)에서는 저장 없이 계속 동작
+    return false;
   }
 };

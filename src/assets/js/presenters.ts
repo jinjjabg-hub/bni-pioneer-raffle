@@ -1,9 +1,12 @@
+/* eslint-disable max-classes-per-file */
 /** 추첨 방식. slot(슬롯머신)은 Slot 클래스가 직접 연출하고, 나머지는 아래 Presenter가 연출합니다. */
 export type DrawMode = 'slot' | 'roulette' | 'cards' | 'shuffle'
-  | 'race' | 'ladder' | 'balloon' | 'spotlight' | 'lotto';
+  | 'race' | 'ladder' | 'balloon' | 'spotlight' | 'lotto'
+  | 'survival' | 'marble' | 'gift';
 
 export const DRAW_MODES: DrawMode[] = [
-  'slot', 'roulette', 'cards', 'shuffle', 'race', 'ladder', 'balloon', 'spotlight', 'lotto'
+  'slot', 'roulette', 'cards', 'shuffle', 'race', 'ladder', 'balloon', 'spotlight', 'lotto',
+  'survival', 'marble', 'gift'
 ];
 
 export const isDrawMode = (value: unknown): value is DrawMode => (
@@ -26,7 +29,9 @@ interface TicketGroup {
   tickets: number;
 }
 
-export const sleep = (ms: number) => new Promise<void>((resolve) => { window.setTimeout(resolve, ms); });
+export const sleep = (ms: number) => new Promise<void>((resolve) => {
+  window.setTimeout(resolve, ms);
+});
 
 export const randomInt = (max: number) => Math.floor(Math.random() * max);
 
@@ -53,6 +58,7 @@ export const createWinnerLabel = (): HTMLDivElement => {
 };
 
 export const showWinner = (el: HTMLElement, winner: string | null) => {
+  // eslint-disable-next-line no-param-reassign
   el.textContent = '';
   if (winner === null) {
     el.classList.remove('stage__winner--show');
@@ -108,7 +114,7 @@ export class RoulettePresenter implements Presenter {
     this.canvas.style.transition = 'none';
     this.canvas.style.transform = 'rotate(0deg)';
     // 강제 리플로우: transition 없이 0도로 되돌린 상태를 확정
-    // eslint-disable-next-line @typescript-eslint/no-unused-expressions
+    // eslint-disable-next-line no-unused-expressions
     this.canvas.offsetWidth;
   }
 
@@ -235,7 +241,7 @@ export class CardsPresenter implements Presenter {
     container.appendChild(this.winnerLabel);
   }
 
-  private setCardName(card: HTMLButtonElement, name: string) {
+  private static setCardName(card: HTMLButtonElement, name: string) {
     // eslint-disable-next-line no-param-reassign
     card.dataset.name = name;
     const back = card.querySelector('.card__back');
@@ -261,7 +267,7 @@ export class CardsPresenter implements Presenter {
       inner.appendChild(back);
       card.appendChild(inner);
 
-      this.setCardName(card, name);
+      CardsPresenter.setCardName(card, name);
       card.addEventListener('click', () => {
         if (this.onPick) this.onPick(index);
       });
@@ -291,14 +297,15 @@ export class CardsPresenter implements Presenter {
       const other = this.cards[pickedIndex];
       const winnerCard = this.cards[targetIndex];
       const otherName = other.dataset.name || '';
-      this.setCardName(winnerCard, otherName);
-      this.setCardName(other, winner);
+      CardsPresenter.setCardName(winnerCard, otherName);
+      CardsPresenter.setCardName(other, winner);
       targetIndex = pickedIndex;
     }
 
     // 1) 카드 섞는 연출
     this.grid.classList.add('cards--shuffling');
     this.cards.forEach((card) => {
+      // eslint-disable-next-line no-param-reassign
       card.style.animationDelay = `${randomInt(400)}ms`;
     });
     await sleep(1300);
