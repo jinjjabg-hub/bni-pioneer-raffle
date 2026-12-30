@@ -10,6 +10,7 @@ import {
 import {
   BalloonPresenter, LadderPresenter, LottoPresenter, RacePresenter, SpotlightPresenter
 } from '@js/gamePresenters';
+import { GiftPresenter, MarblePresenter, SurvivalPresenter } from '@js/extraPresenters';
 
 // Initialize slot machine
 (() => {
@@ -155,9 +156,13 @@ import {
     ladder: stageElement('ladder'),
     balloon: stageElement('balloon'),
     spotlight: stageElement('spotlight'),
-    lotto: stageElement('lotto')
+    lotto: stageElement('lotto'),
+    survival: stageElement('survival'),
+    marble: stageElement('marble'),
+    gift: stageElement('gift')
   };
   const cardsPresenter = new CardsPresenter(stageElements.cards);
+  const giftPresenter = new GiftPresenter(stageElements.gift);
   const presenters: Record<StageMode, Presenter> = {
     roulette: new RoulettePresenter(stageElements.roulette),
     cards: cardsPresenter,
@@ -166,11 +171,14 @@ import {
     ladder: new LadderPresenter(stageElements.ladder),
     balloon: new BalloonPresenter(stageElements.balloon),
     spotlight: new SpotlightPresenter(stageElements.spotlight),
-    lotto: new LottoPresenter(stageElements.lotto)
+    lotto: new LottoPresenter(stageElements.lotto),
+    survival: new SurvivalPresenter(stageElements.survival),
+    marble: new MarblePresenter(stageElements.marble),
+    gift: giftPresenter
   };
   const slotStage = document.getElementById('slot-stage') as HTMLElement;
   const luckyDraw = document.getElementById('lucky-draw') as HTMLElement;
-  const WIDE_MODES: DrawMode[] = ['race', 'ladder', 'balloon', 'spotlight', 'lotto'];
+  const WIDE_MODES: DrawMode[] = ['race', 'ladder', 'balloon', 'spotlight', 'lotto', 'survival', 'marble', 'gift'];
   let currentMode: DrawMode = state.mode;
 
   /** Slot instance */
@@ -197,7 +205,7 @@ import {
     currentMode = mode;
     stopWinningAnimation();
     slotStage.style.display = mode === 'slot' ? '' : 'none';
-    // 전체 인원을 한 화면에 보여 주는 방식은 무대가 크므로 제목과 버튼 여백을 줄인다
+    // 무대가 큰 방식은 제목과 버튼 여백을 줄인다
     luckyDraw.classList.toggle('lucky-draw--wide', WIDE_MODES.includes(mode));
     (Object.keys(stageElements) as StageMode[]).forEach((key) => {
       stageElements[key].hidden = key !== mode;
@@ -210,7 +218,7 @@ import {
     }
   };
 
-  /** 현재 방식으로 추첨 시작. pickedIndex는 카드 방식에서 직접 고른 카드 번호 */
+  /** 현재 방식으로 추첨 시작. pickedIndex는 카드·선물상자 방식에서 직접 고른 번호 */
   const startDraw = (pickedIndex?: number) => {
     if (drawButton.disabled) {
       return;
@@ -243,6 +251,7 @@ import {
   });
 
   cardsPresenter.onPick = (index) => startDraw(index);
+  giftPresenter.onPick = (index) => startDraw(index);
   applyMode(currentMode);
 
   const showMessage = (text: string) => {

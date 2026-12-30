@@ -24,6 +24,9 @@ include ../mixins/icons
       button.mode-tab(type="button" role="tab" data-mode="balloon") 풍선
       button.mode-tab(type="button" role="tab" data-mode="spotlight") 스포트라이트
       button.mode-tab(type="button" role="tab" data-mode="lotto") 공 추첨기
+      button.mode-tab(type="button" role="tab" data-mode="survival") 서바이벌
+      button.mode-tab(type="button" role="tab" data-mode="marble") 구슬 레이스
+      button.mode-tab(type="button" role="tab" data-mode="gift") 선물상자
 
     .stage-area
       .slot#slot-stage
@@ -40,6 +43,9 @@ include ../mixins/icons
       #balloon-stage.stage(hidden)
       #spotlight-stage.stage(hidden)
       #lotto-stage.stage(hidden)
+      #survival-stage.stage(hidden)
+      #marble-stage.stage(hidden)
+      #gift-stage.stage(hidden)
 
       #sunburst.sunburst
         img(src="~@images/sunburst.svg" alt="sunburst")

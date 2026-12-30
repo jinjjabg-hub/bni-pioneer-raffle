@@ -1,9 +1,11 @@
 /** 추첨 방식. slot(슬롯머신)은 Slot 클래스가 직접 연출하고, 나머지는 아래 Presenter가 연출합니다. */
 export type DrawMode = 'slot' | 'roulette' | 'cards' | 'shuffle'
-  | 'race' | 'ladder' | 'balloon' | 'spotlight' | 'lotto';
+  | 'race' | 'ladder' | 'balloon' | 'spotlight' | 'lotto'
+  | 'survival' | 'marble' | 'gift';
 
 export const DRAW_MODES: DrawMode[] = [
-  'slot', 'roulette', 'cards', 'shuffle', 'race', 'ladder', 'balloon', 'spotlight', 'lotto'
+  'slot', 'roulette', 'cards', 'shuffle', 'race', 'ladder', 'balloon', 'spotlight', 'lotto',
+  'survival', 'marble', 'gift'
 ];
 
 export const isDrawMode = (value: unknown): value is DrawMode => (
